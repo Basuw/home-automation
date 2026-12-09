@@ -1,43 +1,13 @@
+# Exposition HTTP gérée par Traefik (voir ../traefik/README.md).
+# La visibilité de chaque service se règle avec son label "entrypoints" :
+#   public            -> Internet
+#   tailscale         -> uniquement via Tailscale
+#   public,tailscale  -> les deux
+
 services:
-  # Nginx Reverse Proxy with SSL
-  nginx:
-    image: nginx:alpine
-    container_name: nginx
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./certbot/www:/var/www/certbot:ro
-      - ./certbot/conf:/etc/letsencrypt:ro
-      - nginx_logs:/var/log/nginx
-    depends_on:
-      - api
-      - grafana
-      - pgadmin
-      - portainer
-      - nextcloud
-    networks:
-      - domotic-net
-
-  # Let's Encrypt SSL Certificate Manager
-  certbot:
-    image: certbot/certbot
-    container_name: certbot
-    restart: "no"
-    user: "0:0"  # Run as root to avoid permission issues
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt
-      - ./certbot/www:/var/www/certbot
-      - ./nginx/ssl:/etc/nginx/ssl
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do sleep 1; done;'"
-
-  api:
+  domotic-api:
     build: ./api
-    container_name: api
+    container_name: domotic-api
     restart: unless-stopped
     expose:
       - "8000"
@@ -52,6 +22,13 @@ services:
       - db
     networks:
       - domotic-net
+      - shared-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.domotic-api.entrypoints=public
+      - traefik.http.routers.domotic-api.rule=Host(`${SUBDOMAIN_API:-api}.${DOMAIN}`)
+      - traefik.http.routers.domotic-api.middlewares=ratelimit-api@file
+      - traefik.http.services.domotic-api.loadbalancer.server.port=8000
 
   listener:
     build: ./services
@@ -104,27 +81,29 @@ services:
       - "5432"
     volumes:
       - ./Data/init.sql:/docker-entrypoint-initdb.d/init.sql
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     networks:
       - domotic-net
 
-  pgadmin:
-    image: dpage/pgadmin4
-    container_name: pgadmin
+  adminer:
+    image: adminer:latest
+    container_name: adminer
     restart: always
     environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-      SCRIPT_NAME: ${SCRIPT_NAME:-/}
+      ADMINER_DEFAULT_SERVER: nextcloud-db
+      ADMINER_DESIGN: pepa-linha-dark
       TZ: ${TIMEZONE}
     expose:
-      - "80"
-    depends_on:
-      - db
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - "8080"
     networks:
       - domotic-net
+      - shared-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.adminer.entrypoints=tailscale
+      - traefik.http.routers.adminer.rule=Host(`${SUBDOMAIN_DB:-db}.${DOMAIN}`)
+      - traefik.http.routers.adminer.middlewares=csp-adminer@file
+      - traefik.http.services.adminer.loadbalancer.server.port=8080
 
   grafana:
     image: grafana/grafana
@@ -135,8 +114,8 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
-      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://localhost:3000}
-      GF_SERVER_SERVE_FROM_SUB_PATH: ${GF_SERVER_SERVE_FROM_SUB_PATH:-false}
+      GF_SERVER_ROOT_URL: https://${SUBDOMAIN_GRAFANA}.${DOMAIN}
+      GF_SERVER_DOMAIN: ${SUBDOMAIN_GRAFANA}.${DOMAIN}
       GF_INSTALL_PLUGINS: grafana-clock-panel,grafana-simple-json-datasource
       TZ: ${TIMEZONE}
     depends_on:
@@ -145,6 +124,13 @@ services:
       - grafana_data:/var/lib/grafana
     networks:
       - domotic-net
+      - shared-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.grafana.entrypoints=public
+      - traefik.http.routers.grafana.rule=Host(`${SUBDOMAIN_GRAFANA:-grafana}.${DOMAIN}`)
+      - traefik.http.routers.grafana.middlewares=ratelimit-general@file
+      - traefik.http.services.grafana.loadbalancer.server.port=3000
 
   portainer:
     image: portainer/portainer-ce
@@ -159,6 +145,12 @@ services:
       - TZ=${TIMEZONE}
     networks:
       - domotic-net
+      - shared-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.portainer.entrypoints=tailscale
+      - traefik.http.routers.portainer.rule=Host(`${SUBDOMAIN_PORTAINER:-portainer}.${DOMAIN}`)
+      - traefik.http.services.portainer.loadbalancer.server.port=9000
 
   # Nextcloud with MySQL
   nextcloud-db:
@@ -191,11 +183,11 @@ services:
       MYSQL_HOST: nextcloud-db
       NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER}
       NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
-      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS}
-      OVERWRITEHOST: ${DOMAIN}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${SUBDOMAIN_NEXTCLOUD}.${DOMAIN}
+      OVERWRITEHOST: ${SUBDOMAIN_NEXTCLOUD}.${DOMAIN}
       OVERWRITEPROTOCOL: https
       APACHE_DISABLE_REWRITE_IP: 1
-      TRUSTED_PROXIES: nginx
+      TRUSTED_PROXIES: 172.16.0.0/12  # réseaux Docker (Traefik sur shared-network)
       TZ: ${TIMEZONE}
     volumes:
       - nextcloud_data:/var/www/html
@@ -203,16 +195,25 @@ services:
       - nextcloud-db
     networks:
       - domotic-net
+      - shared-network
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.nextcloud.entrypoints=public
+      - traefik.http.routers.nextcloud.rule=Host(`${SUBDOMAIN_NEXTCLOUD:-cloud}.${DOMAIN}`)
+      - traefik.http.routers.nextcloud.middlewares=ratelimit-general@file,nextcloud-headers
+      - traefik.http.middlewares.nextcloud-headers.headers.customrequestheaders.X-Forwarded-Ssl=on
+      - traefik.http.services.nextcloud.loadbalancer.server.port=80
 
 volumes:
   portainer_data:
   postgres_data:
-  pgadmin_data:
   grafana_data:
   nextcloud_data:
   nextcloud_db:
-  nginx_logs:
 
 networks:
   domotic-net:
     driver: bridge
+  shared-network:
+    external: true
+    name: shared-network
