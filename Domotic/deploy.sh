@@ -29,6 +29,19 @@ if [ ! -f "$TRAEFIK_DIR/letsencrypt/acme.json" ] || ! docker network inspect sha
     exit 1
 fi
 
+# Vérifier traefik/.env AVANT de toucher aux conteneurs existants
+for var in DOMAIN ACME_EMAIL LAN_IP TAILSCALE_IP OVH_ENDPOINT OVH_APPLICATION_KEY OVH_APPLICATION_SECRET OVH_CONSUMER_KEY; do
+    value=$(grep -E "^${var}=" "$TRAEFIK_DIR/.env" | cut -d'=' -f2-)
+    if [ -z "$value" ] || [[ "$value" == *"XX"* ]] || [[ "$value" == *"X.Y.Z"* ]] || [[ "$value" == "votre-email"* ]]; then
+        echo "❌ $TRAEFIK_DIR/.env : $var non renseigné"
+        exit 1
+    fi
+done
+if ! (cd "$TRAEFIK_DIR" && docker compose config -q); then
+    echo "❌ $TRAEFIK_DIR/docker-compose.yml invalide"
+    exit 1
+fi
+
 echo "📁 Dossiers Mosquitto..."
 mkdir -p mosquitto/data mosquitto/log
 chmod -R 777 mosquitto/data mosquitto/log 2>/dev/null || true

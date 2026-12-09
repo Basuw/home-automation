@@ -13,7 +13,7 @@
 
 services:
   traefik:
-    image: traefik:v3.4
+    image: traefik:v3.6  # >= 3.6 requis pour Docker Engine 29 (API >= 1.40)
     container_name: traefik
     restart: unless-stopped
     depends_on:
