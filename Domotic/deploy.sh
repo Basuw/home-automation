@@ -46,6 +46,19 @@ echo "📁 Dossiers Mosquitto..."
 mkdir -p mosquitto/data mosquitto/log
 chmod -R 777 mosquitto/data mosquitto/log 2>/dev/null || true
 
+echo "📁 Fichiers Home Assistant..."
+mkdir -p homeassistant/themes
+[ -f homeassistant/automations.yaml ] || echo "[]" > homeassistant/automations.yaml
+[ -f homeassistant/scripts.yaml ] || touch homeassistant/scripts.yaml
+[ -f homeassistant/scenes.yaml ] || echo "[]" > homeassistant/scenes.yaml
+
+for var in DBGATE_LOGIN DBGATE_PASSWORD; do
+    if ! grep -qE "^${var}=.+" .env; then
+        echo "❌ .env : $var non renseigné (accès à l'interface DbGate)"
+        exit 1
+    fi
+done
+
 # Migration : les anciens nginx-proxy/certbot occupent les ports 80/443
 for old in nginx-proxy certbot; do
     if docker ps -a --format '{{.Names}}' | grep -q "^${old}$"; then

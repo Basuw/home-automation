@@ -195,3 +195,7 @@ selfsigned.crt
 selfsigned.key
 # Traefik
 traefik/letsencrypt/
+
+# Home Assistant : seule la config de base est versionnée
+Domotic/homeassistant/*
+!Domotic/homeassistant/configuration.yaml

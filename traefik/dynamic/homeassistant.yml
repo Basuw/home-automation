@@ -1,0 +1,17 @@
+# Home Assistant tourne en network_mode: host (voir ../../Domotic/docker-compose.yml),
+# donc Traefik le joint via l'IP de l'hôte (host.docker.internal) sur le port 8123.
+#
+# Visibilité : entryPoints [tailscale] (défaut), [public] ou [public, tailscale].
+# Si tu passes en public, active la 2FA dans ton profil Home Assistant.
+
+http:
+  routers:
+    homeassistant:
+      rule: Host(`home.{{ env "DOMAIN" }}`)
+      entryPoints: [tailscale]
+      service: homeassistant
+
+  services:
+    homeassistant:
+      loadBalancer:
+        servers: [{ url: "http://host.docker.internal:8123" }]

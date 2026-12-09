@@ -85,25 +85,63 @@ services:
     networks:
       - domotic-net
 
-  adminer:
-    image: adminer:latest
-    container_name: adminer
-    restart: always
+  # DbGate : client web moderne pour PostgreSQL (domotic) et MySQL (Nextcloud)
+  dbgate:
+    image: dbgate/dbgate:latest
+    container_name: dbgate
+    restart: unless-stopped
     environment:
-      ADMINER_DEFAULT_SERVER: nextcloud-db
-      ADMINER_DESIGN: pepa-linha-dark
+      # Connexion à l'interface web (obligatoire)
+      LOGIN: ${DBGATE_LOGIN:?Définir DBGATE_LOGIN dans .env}
+      PASSWORD: ${DBGATE_PASSWORD:?Définir DBGATE_PASSWORD dans .env}
+      # Bases pré-configurées
+      CONNECTIONS: pg,mysql
+      LABEL_pg: Domotic (PostgreSQL)
+      ENGINE_pg: postgres@dbgate-plugin-postgres
+      SERVER_pg: db
+      PORT_pg: 5432
+      USER_pg: ${POSTGRES_USER}
+      PASSWORD_pg: ${POSTGRES_PASSWORD}
+      LABEL_mysql: Nextcloud (MySQL)
+      ENGINE_mysql: mysql@dbgate-plugin-mysql
+      SERVER_mysql: nextcloud-db
+      PORT_mysql: 3306
+      USER_mysql: ${MYSQL_USER}
+      PASSWORD_mysql: ${MYSQL_PASSWORD}
       TZ: ${TIMEZONE}
+    volumes:
+      - dbgate_data:/root/.dbgate
     expose:
-      - "8080"
+      - "3000"
+    depends_on:
+      - db
+      - nextcloud-db
     networks:
       - domotic-net
       - shared-network
     labels:
       - traefik.enable=true
-      - traefik.http.routers.adminer.entrypoints=tailscale
-      - traefik.http.routers.adminer.rule=Host(`${SUBDOMAIN_DB:-db}.${DOMAIN}`)
-      - traefik.http.routers.adminer.middlewares=csp-adminer@file
-      - traefik.http.services.adminer.loadbalancer.server.port=8080
+      - traefik.http.routers.dbgate.entrypoints=tailscale
+      - traefik.http.routers.dbgate.rule=Host(`${SUBDOMAIN_DB:-db}.${DOMAIN}`)
+      - traefik.http.services.dbgate.loadbalancer.server.port=3000
+
+  # Home Assistant en réseau "host" (recommandé : découverte mDNS/SSDP, Bluetooth...).
+  # Il n'est donc pas sur shared-network : la route Traefik est dans
+  # ../traefik/dynamic/homeassistant.yml (visibilité à régler là-bas).
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: ${TIMEZONE}
+    volumes:
+      - ./homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro   # Bluetooth
+    # Clé USB Zigbee/Z-Wave : décommentez et adaptez (ls -l /dev/serial/by-id/)
+    # devices:
+    #   - /dev/serial/by-id/usb-XXXX:/dev/ttyUSB0
 
   grafana:
     image: grafana/grafana
@@ -208,6 +246,7 @@ volumes:
   portainer_data:
   postgres_data:
   grafana_data:
+  dbgate_data:
   nextcloud_data:
   nextcloud_db:
 

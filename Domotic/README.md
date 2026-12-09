@@ -9,7 +9,8 @@ Système complet de domotique avec surveillance, gestion de données et interfac
 - **Base de données PostgreSQL** : Stockage des données
 - **MQTT Mosquitto** : Messagerie IoT
 - **Grafana** : Visualisation et monitoring
-- **Adminer** : Gestion des bases de données
+- **DbGate** : Client web moderne pour PostgreSQL et MySQL
+- **Home Assistant** : Plateforme domotique (réseau host, route dans `../traefik/dynamic/homeassistant.yml`)
 - **Portainer** : Gestion conteneurs Docker
 - **Nextcloud** : Stockage et partage de fichiers
 - **Traefik** (stack séparée `../traefik`) : reverse proxy, certificats Let's Encrypt automatiques
@@ -24,7 +25,8 @@ dans `docker-compose.yml` : `public` (Internet), `tailscale` (VPN uniquement) ou
 | API | `https://${SUBDOMAIN_API}.${DOMAIN}` | public |
 | Grafana | `https://${SUBDOMAIN_GRAFANA}.${DOMAIN}` | public |
 | Nextcloud | `https://${SUBDOMAIN_NEXTCLOUD}.${DOMAIN}` | public |
-| Adminer | `https://${SUBDOMAIN_DB}.${DOMAIN}` | tailscale |
+| DbGate | `https://${SUBDOMAIN_DB}.${DOMAIN}` | tailscale |
+| Home Assistant | `https://home.${DOMAIN}` | tailscale |
 | Portainer | `https://${SUBDOMAIN_PORTAINER}.${DOMAIN}` | tailscale |
 | Dashboard Traefik | `https://traefik.${DOMAIN}` | tailscale |
 
@@ -90,7 +92,7 @@ Les routes actives sont visibles sur `https://traefik.${DOMAIN}`.
 ## 🔒 Sécurité
 
 - HTTPS partout, certificat wildcard renouvelé automatiquement par Traefik
-- Outils d'administration (Adminer, Portainer, dashboard Traefik) accessibles uniquement via Tailscale
+- Outils d'administration (DbGate, Portainer, Home Assistant, dashboard Traefik) accessibles uniquement via Tailscale
 - Traefik lit Docker via un proxy en lecture seule, pas via le socket brut
 
 ## 🔄 Mises à jour

@@ -60,7 +60,7 @@ Les applis externes (la4ldesdomes, capitalot, dae-optimizzer) sont déclarées d
    cp .env.example .env && nano .env
    ```
 3. **Freebox** : redirections 80 et 443 vers `LAN_IP` (IP fixe en bail DHCP statique).
-4. **DNS OVH** : `db`, `portainer` et `traefik` → `TAILSCALE_IP`. Les autres restent sur l'IP publique.
+4. **DNS OVH** : `db`, `portainer`, `traefik` et `home` → `TAILSCALE_IP`. Les autres restent sur l'IP publique.
 5. **Démarrage** : `cd ../Domotic && ./deploy.sh`
 
 ## Dépannage

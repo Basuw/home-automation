@@ -16,6 +16,9 @@ services:
     image: traefik:v3.6  # >= 3.6 requis pour Docker Engine 29 (API >= 1.40)
     container_name: traefik
     restart: unless-stopped
+    extra_hosts:
+      # Pour joindre les services en network_mode: host (Home Assistant)
+      - host.docker.internal:host-gateway
     depends_on:
       - socket-proxy
     environment:

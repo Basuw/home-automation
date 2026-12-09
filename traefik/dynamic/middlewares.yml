@@ -36,8 +36,3 @@ http:
         average: 5
         period: 1m
         burst: 20
-
-    # CSP d'Adminer (db.)
-    csp-adminer:
-      headers:
-        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
