@@ -193,3 +193,5 @@ default-dev.conf
 default-dev.template
 selfsigned.crt
 selfsigned.key
+# Traefik
+traefik/letsencrypt/

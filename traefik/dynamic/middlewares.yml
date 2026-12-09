@@ -1,0 +1,43 @@
+http:
+  middlewares:
+    # Appliqué automatiquement à tout ce qui passe par l'entrypoint "tailscale".
+    # Défense en profondeur : l'entrypoint n'écoute déjà que sur l'IP Tailscale.
+    tailscale-only:
+      ipAllowList:
+        sourceRange:
+          - "100.64.0.0/10"        # IPv4 Tailscale
+          - "fd7a:115c:a1e0::/48"  # IPv6 Tailscale
+
+    # Appliqué à tous les entrypoints HTTPS (mêmes en-têtes qu'avec nginx).
+    security-headers:
+      headers:
+        customFrameOptionsValue: SAMEORIGIN
+        contentTypeNosniff: true
+        browserXssFilter: true
+        referrerPolicy: strict-origin-when-cross-origin
+        permissionsPolicy: "geolocation=(), microphone=(), camera=()"
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+
+    # Limites de débit par IP (équivalents des zones nginx)
+    ratelimit-general:
+      rateLimit:
+        average: 10
+        period: 1s
+        burst: 100
+    ratelimit-api:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 20
+    ratelimit-login:
+      rateLimit:
+        average: 5
+        period: 1m
+        burst: 20
+
+    # CSP d'Adminer (db.)
+    csp-adminer:
+      headers:
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"

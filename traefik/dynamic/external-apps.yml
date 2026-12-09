@@ -1,0 +1,77 @@
+# Applications d'autres stacks Docker (sur shared-network) dont on ne gère pas
+# le docker-compose ici. Idéalement, déplacez ces règles en labels dans leurs
+# propres docker-compose (voir README.md), puis supprimez-les de ce fichier.
+#
+# Visibilité : entryPoints [public], [tailscale] ou [public, tailscale].
+
+http:
+  routers:
+    # --- Dashboard Traefik ---
+    traefik-dashboard:
+      rule: Host(`traefik.{{ env "DOMAIN" }}`)
+      entryPoints: [tailscale]
+      service: api@internal
+
+    # --- La 4L des Dômes ---
+    la4ldesdomes-api:
+      rule: Host(`la4ldesdomes.{{ env "DOMAIN" }}`) && PathPrefix(`/4ldesdomes-api/`)
+      entryPoints: [public]
+      middlewares: [la4ldesdomes-api-strip, la4ldesdomes-cors, ratelimit-general]
+      service: la4ldesdomes-api
+    la4ldesdomes:
+      rule: Host(`la4ldesdomes.{{ env "DOMAIN" }}`)
+      entryPoints: [public]
+      middlewares: [ratelimit-general]
+      service: la4ldesdomes
+
+    # --- Capitalot ---
+    capitalot:
+      rule: Host(`capitalot.{{ env "DOMAIN" }}`)
+      entryPoints: [public]
+      middlewares: [ratelimit-general]
+      service: capitalot
+
+    # --- DAE Optimizzer ---
+    dae-optimizzer-api:
+      rule: Host(`dae-optimizzer.{{ env "DOMAIN" }}`) && PathPrefix(`/dae-api/`)
+      entryPoints: [public]
+      middlewares: [dae-api-strip, ratelimit-general]
+      service: dae-optimizzer-api
+    dae-optimizzer:
+      rule: Host(`dae-optimizzer.{{ env "DOMAIN" }}`)
+      entryPoints: [public]
+      middlewares: [ratelimit-general]
+      service: dae-optimizzer
+
+  middlewares:
+    la4ldesdomes-api-strip:
+      stripPrefix:
+        prefixes: ["/4ldesdomes-api"]
+    la4ldesdomes-cors:
+      headers:
+        accessControlAllowOriginList:
+          - "https://la4ldesdomes.{{ env "DOMAIN" }}"
+        accessControlAllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        accessControlAllowHeaders: ["*"]
+        accessControlAllowCredentials: true
+        accessControlMaxAge: 1728000
+    dae-api-strip:
+      stripPrefix:
+        prefixes: ["/dae-api"]
+
+  services:
+    la4ldesdomes-api:
+      loadBalancer:
+        servers: [{ url: "http://fourltrophy-backend:8001" }]
+    la4ldesdomes:
+      loadBalancer:
+        servers: [{ url: "http://fourltrophy-frontend:80" }]
+    capitalot:
+      loadBalancer:
+        servers: [{ url: "http://capitalot-frontend:3001" }]
+    dae-optimizzer-api:
+      loadBalancer:
+        servers: [{ url: "http://dae_api:8000" }]
+    dae-optimizzer:
+      loadBalancer:
+        servers: [{ url: "http://dae_frontend:80" }]
